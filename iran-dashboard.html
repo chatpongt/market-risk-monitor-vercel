@@ -4,27 +4,53 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BCA's Iran Conflict Daily Dashboard</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='28' font-size='28'>📊</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
 
-        :root { --primary: #1e40af; }
+        :root {
+            --bg: #0b0e14;
+            --surface: #121722;
+            --surface-elevated: #171d2b;
+            --border: rgba(148, 163, 184, 0.14);
+            --border-hover: rgba(96, 165, 250, 0.42);
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-soft: rgba(59, 130, 246, 0.14);
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #ef4444;
+        }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
+
         body {
-            font-family: 'Inter', system-ui, sans-serif;
-            background: #f8fafc;
-            color: #111827;
-            line-height: 1.5;
+            font-family: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+            background:
+                radial-gradient(ellipse 80% 50% at 50% -15%, rgba(59, 130, 246, 0.15), transparent),
+                radial-gradient(ellipse 60% 40% at 90% 10%, rgba(16, 185, 129, 0.08), transparent),
+                var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .mono {
+            font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+            font-variant-numeric: tabular-nums;
         }
 
         .header {
-            background: white;
-            border-bottom: 1px solid #e5e7eb;
+            background: rgba(11, 14, 20, 0.82);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
             position: sticky;
             top: 0;
             z-index: 50;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
         }
 
         .container {
@@ -33,367 +59,808 @@
             padding: 0 24px;
         }
 
+        .header-top {
+            padding: 18px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
         .logo {
-            width: 40px;
-            height: 40px;
-            background: #1e40af;
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border: 1px solid rgba(96, 165, 250, 0.4);
             border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: white;
+            color: #fff;
             font-size: 13px;
             font-weight: 700;
+            letter-spacing: 0.05em;
+            box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+            flex-shrink: 0;
         }
 
+        h1 {
+            font-size: clamp(1.15rem, 2vw, 1.5rem);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #f8fafc;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .header-meta {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-block-size: 48px;
+            padding: 0 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            text-decoration: none;
+            transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .nav-link:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .nav-link:hover {
+            color: #f8fafc;
+            border-color: var(--border-hover);
+            background: var(--surface-elevated);
+        }
+
+        .status-badge {
+            text-align: right;
+        }
+
+        .status-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+        }
+
+        .status-date {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--emerald);
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 8px var(--emerald);
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .status-dot {
+                animation: pulse-dot 2.2s ease-in-out infinite;
+            }
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 0.55; transform: scale(0.92); }
+            50% { opacity: 1; transform: scale(1.1); }
+        }
+
+        /* Accessible single-row scrollable tablist */
         .tab-bar {
             display: flex;
-            gap: 32px;
+            gap: 8px;
             overflow-x: auto;
-            padding: 0 24px;
-            border-top: 1px solid #e5e7eb;
+            scrollbar-width: none;
+            border-top: 1px solid var(--border);
+            padding-top: 4px;
+            scroll-snap-type: inline proximity;
+        }
+
+        .tab-bar::-webkit-scrollbar {
+            display: none;
         }
 
         .tab {
-            padding: 16px 4px;
+            position: relative;
+            flex: none;
+            scroll-snap-align: start;
+            background: transparent;
+            border: 0;
+            padding: 13px 16px;
+            font-family: inherit;
             font-size: 14px;
             font-weight: 500;
-            color: #64748b;
+            color: var(--text-muted);
             cursor: pointer;
             white-space: nowrap;
-            border-bottom: 3px solid transparent;
+            min-block-size: 48px;
+            transition: color 0.15s ease, background-color 0.15s ease;
         }
 
-        .tab.active {
-            color: var(--primary);
-            border-bottom: 3px solid var(--primary);
-            font-weight: 600;
+        .tab:hover {
+            color: #f8fafc;
         }
 
+        .tab-panel:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 4px;
+            border-radius: 8px;
+        }
+
+        .tab:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: -2px;
+            border-radius: 6px;
+        }
+
+        .tab[aria-selected="true"] {
+            color: #60a5fa;
+        }
+
+        .tab[aria-selected="true"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 8px 0;
+            border-block-end: 3px solid var(--primary);
+            border-radius: 3px 3px 0 0;
+        }
+
+        /* Summary Hero */
         .summary {
-            background: white;
-            border-radius: 24px;
-            padding: 32px;
-            margin: 32px 0;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            background: linear-gradient(180deg, rgba(23, 29, 43, 0.9), rgba(18, 23, 34, 0.95));
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 28px;
+            margin: 28px 0 32px;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.55);
         }
 
-        .card {
-            background: white;
-            border-radius: 24px;
-            padding: 24px;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-            transition: all 0.3s ease;
+        .summary-title {
+            text-align: center;
+            margin-bottom: 24px;
+            font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+            font-weight: 700;
+            color: #f8fafc;
         }
 
-        .card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+            font-size: 14.5px;
+        }
+
+        .summary-item {
+            background: rgba(11, 14, 20, 0.55);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 18px;
+            color: #cbd5e1;
+        }
+
+        .summary-item strong {
+            color: #f8fafc;
+        }
+
+        .highlight {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            margin-bottom: 10px;
+        }
+
+        .badge-red { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .badge-amber { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .badge-blue { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+
+        .outlook-box {
+            margin-top: 22px;
+            background: linear-gradient(120deg, rgba(37, 99, 235, 0.12), rgba(16, 185, 129, 0.1));
+            border: 1px solid rgba(96, 165, 250, 0.25);
+            border-radius: 14px;
+            padding: 20px 24px;
+            text-align: center;
+        }
+
+        .outlook-title {
+            font-weight: 600;
+            font-size: 16px;
+            color: #f8fafc;
+            margin-bottom: 6px;
+        }
+
+        .outlook-text {
+            color: #cbd5e1;
+            font-size: 14.5px;
+            max-width: 780px;
+            margin: 0 auto;
+        }
+
+        .ceasefire-meter {
+            margin-top: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 14px;
+            border-radius: 9999px;
+            background: rgba(11, 14, 20, 0.6);
+            border: 1px solid var(--border);
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .ceasefire-meter strong {
+            color: var(--emerald);
+            font-size: 14px;
+        }
+
+        .summary-footer {
+            text-align: center;
+            margin-top: 18px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* Tab Panels: keep padding/bg on inner wrapper, never on [role="tabpanel"] */
+        .panel-inner {
+            padding-bottom: 16px;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .tab-panel:not([hidden]) .panel-inner {
+                animation: panel-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+        }
+
+        @keyframes panel-enter {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-bottom: 4px;
+        }
+
+        .section-desc {
+            color: var(--text-muted);
+            font-size: 14px;
+            margin-bottom: 22px;
         }
 
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
         }
 
-        h1 { font-size: 28px; font-weight: 600; }
-        h2 { font-size: 24px; font-weight: 600; margin-bottom: 16px; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 20px 22px;
+            box-shadow: 0 10px 25px -10px rgba(0, 0, 0, 0.45);
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
 
-        .highlight {
-            display: inline-block;
-            padding: 4px 12px;
-            border-radius: 9999px;
-            font-size: 12px;
+        .card:hover {
+            border-color: var(--border-hover);
+            background: var(--surface-elevated);
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .card {
+                transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease;
+                animation: card-rise 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+                animation-delay: calc(var(--i, 0) * 40ms);
+            }
+
+            .card:hover {
+                transform: translateY(-3px);
+            }
+        }
+
+        @keyframes card-rise {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .card-title {
+            font-size: 15px;
             font-weight: 600;
-            margin-bottom: 12px;
+            color: #f8fafc;
+            margin-bottom: 2px;
         }
 
-        .tab-panel { display: none; }
-        .tab-panel.active { display: block; }
+        .card-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .card-value {
+            font-size: 15px;
+            font-weight: 600;
+            color: #f8fafc;
+            white-space: nowrap;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: rgba(148, 163, 184, 0.1);
+            border: 1px solid var(--border);
+        }
+
+        .card-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .source-pill {
+            font-size: 11px;
+            font-weight: 500;
+            padding: 2px 7px;
+            border-radius: 9999px;
+            white-space: nowrap;
+        }
+
+        .source-pill.live {
+            background: rgba(16, 185, 129, 0.14);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .source-pill.sample {
+            background: rgba(148, 163, 184, 0.12);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+        }
+
+        .data-notice {
+            margin-top: 16px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: rgba(245, 158, 11, 0.08);
+            border: 1px solid rgba(245, 158, 11, 0.28);
+            color: #fde68a;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .chart-wrap {
+            position: relative;
+            height: 220px;
+        }
+
+        @media (max-width: 640px) {
+            .container { padding: 0 16px; }
+            .header-top { padding: 12px 0; gap: 10px; }
+            .header .subtitle, .status-label { display: none; }
+            .logo { width: 36px; height: 36px; font-size: 12px; }
+            h1 { font-size: 1.05rem; }
+            .header-meta { inline-size: 100%; justify-content: space-between; }
+            .summary { padding: 20px 16px; }
+            .grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
-    <!-- Header -->
-    <div class="header">
-        <div class="container" style="padding-top: 20px; padding-bottom: 20px; display: flex; align-items: center; justify-content: space-between;">
-            <div style="display: flex; align-items: center; gap: 16px;">
-                <div class="logo">BCA</div>
-                <div>
-                    <h1>BCA's Iran Conflict Daily Dashboard</h1>
-                    <p style="font-size: 14px; color: #64748b;">แดชบอร์ดความขัดแย้งอิหร่านประจำวัน • แผนภูมิเรียลไทม์ วิกฤตช่องแคบฮอร์มุซ • พลังงาน • ความเสี่ยงเศรษฐกิจมหภาค</p>
+    <header class="header">
+        <div class="container">
+            <div class="header-top">
+                <div class="brand">
+                    <div class="logo mono">BCA</div>
+                    <div>
+                        <h1>BCA's Iran Conflict Daily Dashboard</h1>
+                        <p class="subtitle">แดชบอร์ดความขัดแย้งอิหร่านประจำวัน • วิกฤตช่องแคบฮอร์มุซ • พลังงาน • ความเสี่ยงเศรษฐกิจมหภาค</p>
+                    </div>
+                </div>
+                <div class="header-meta">
+                    <a href="/" class="nav-link">← Market Monitor</a>
+                    <div class="status-badge">
+                        <div class="status-label">อัปเดตล่าสุด</div>
+                        <div class="status-date">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            <span>29 มีนาคม 2569</span>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div style="text-align: right;">
-                <div style="font-size: 13px; color: #64748b;">อัปเดตล่าสุด</div>
-                <div style="font-weight: 600; color: #10b981;">29 มีนาคม 2569</div>
+
+            <div class="tab-bar" role="tablist" aria-label="หมวดหมู่ข้อมูลความขัดแย้งอิหร่าน">
+                <button type="button" class="tab" role="tab" id="tab-0" aria-selected="false" tabindex="-1" onclick="switchTab(0)">All</button>
+                <button type="button" class="tab" role="tab" id="tab-1" aria-selected="true" tabindex="0" onclick="switchTab(1)">Conflict</button>
+                <button type="button" class="tab" role="tab" id="tab-2" aria-selected="false" tabindex="-1" onclick="switchTab(2)">Energy Flows</button>
+                <button type="button" class="tab" role="tab" id="tab-3" aria-selected="false" tabindex="-1" onclick="switchTab(3)">Commodities</button>
+                <button type="button" class="tab" role="tab" id="tab-4" aria-selected="false" tabindex="-1" onclick="switchTab(4)">Macro</button>
             </div>
         </div>
+    </header>
 
-        <!-- Tabs -->
-        <div class="tab-bar container">
-            <div class="tab" onclick="switchTab(0)" id="tab-0">All</div>
-            <div class="tab active" onclick="switchTab(1)" id="tab-1">Conflict</div>
-            <div class="tab" onclick="switchTab(2)" id="tab-2">Energy Flows</div>
-            <div class="tab" onclick="switchTab(3)" id="tab-3">Commodities</div>
-            <div class="tab" onclick="switchTab(4)" id="tab-4">Macro</div>
-        </div>
-    </div>
-
-    <div class="container" style="padding-top: 24px; padding-bottom: 40px;">
-        <!-- สรุปวิกฤต -->
-        <div class="summary">
-            <h2 style="text-align: center; margin-bottom: 24px; font-size: 28px;">วิกฤตอยู่ในจุดเปลี่ยนสำคัญหรือไม่?</h2>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; font-size: 16px;">
-                <div>
-                    <span class="highlight" style="background: #fee2e2; color: #b91c1c;">สถานการณ์ปัจจุบัน</span><br>
+    <main class="container" style="padding-bottom: 48px;">
+        <section class="summary" aria-labelledby="summary-heading">
+            <h2 id="summary-heading" class="summary-title">วิกฤตอยู่ในจุดเปลี่ยนสำคัญหรือไม่?</h2>
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <span class="highlight badge-red">สถานการณ์ปัจจุบัน</span><br>
                     สหรัฐฯ ขยายเส้นตายการหยุดยิงเป็นวันที่ <strong>6 เมษายน 2569</strong> หลังประธานาธิบดีทรัมป์เผชิญแรงกดดันจากเลือกตั้งกลางเทอม ขณะที่อิหร่านยังคงรักษาแรงกดดันทางการเมืองไว้เต็มที่
                 </div>
-                <div>
-                    <span class="highlight" style="background: #fee2e2; color: #b91c1c;">การโจมตียังดำเนินต่อเนื่อง</span><br>
+                <div class="summary-item">
+                    <span class="highlight badge-red">การโจมตียังดำเนินต่อเนื่อง</span><br>
                     การยิงโดรนและขีปนาวุธจากทั้งสองฝ่ายยังไม่ลดลง แม้จะมีสัญญาณการเจรจาเบื้องต้น แต่ยังไม่มีข้อตกลงที่ชัดเจน
                 </div>
-                <div>
-                    <span class="highlight" style="background: #fefce8; color: #854d0e;">ผลกระทบต่อพลังงาน</span><br>
+                <div class="summary-item">
+                    <span class="highlight badge-amber">ผลกระทบต่อพลังงาน</span><br>
                     เรือบรรทุกน้ำมันบางส่วนเริ่มผ่านช่องแคบฮอร์มุซหลังจ่ายค่าธรรมเนียม ผลกระทบต่ออุปทานพลังงานโลกยังจำกัด ประเทศเอเชียลดการบริโภคพลังงาน
                 </div>
-                <div>
-                    <span class="highlight" style="background: #dbeafe; color: #1e40af;">ปฏิกิริยาตลาด</span><br>
+                <div class="summary-item">
+                    <span class="highlight badge-blue">ปฏิกิริยาตลาด</span><br>
                     ตลาดแสดงสัญญาณเครียดเพิ่มเติม: สเปรด Brent-WTI, Brent dated-to-frontline, ทองแดง, อะลูมิเนียม และ VIX ดีดตัวขึ้นอย่างรวดเร็ว
                 </div>
             </div>
 
-            <div style="margin-top: 32px; background: linear-gradient(90deg, #eff6ff, #ecfdf5); border: 1px solid #bfdbfe; border-radius: 16px; padding: 24px; text-align: center;">
-                <p style="font-weight: 600; font-size: 18px; margin-bottom: 8px;">Outlook สัปดาห์หน้า</p>
-                <p style="color: #1f2937;">หากอิหร่านยอมรับการเจรจาอย่างจริงจังภายในสัปดาห์นี้ พลังงานน่าจะถึงจุดสูงสุด หุ้นจะฟื้นตัว และผลตอบแทนพันธบัตรจะลดลงอย่างมีนัยสำคัญ</p>
-                <div style="margin-top: 16px; font-size: 13px; color: #64748b;">โอกาสหยุดยิงภายใน 30 วัน: <span style="font-weight: 700; color: #10b981;">52%</span></div>
+            <div class="outlook-box">
+                <p class="outlook-title">Outlook สัปดาห์หน้า</p>
+                <p class="outlook-text">หากอิหร่านยอมรับการเจรจาอย่างจริงจังภายในสัปดาห์นี้ พลังงานน่าจะถึงจุดสูงสุด หุ้นจะฟื้นตัว และผลตอบแทนพันธบัตรจะลดลงอย่างมีนัยสำคัญ</p>
+                <div class="ceasefire-meter">
+                    <span>โอกาสหยุดยิงภายใน 30 วัน</span>
+                    <strong class="mono">52%</strong>
+                </div>
             </div>
 
-            <div style="text-align: center; margin-top: 32px; font-size: 12px; color: #9ca3af;">Updated: 29 มีนาคม 2569 • BCA Research • ข้อมูลเรียลไทม์</div>
+            <div class="summary-footer mono" id="data-provenance">ข้อมูลเหตุการณ์: Sample / Unverified (อ้างอิงชุดข้อมูลเดิม 29 มี.ค. 2569) • กำลังเชื่อมต่อข้อมูลตลาดจาก Yahoo Finance...</div>
+            <div class="data-notice" role="note">
+                <strong>หมายเหตุแหล่งข้อมูล:</strong> การ์ดที่ติดป้าย <span class="mono">LIVE</span> เชื่อมต่อราคาล่าสุดจาก Yahoo Finance (<code>/api/market</code>) ส่วนการ์ดที่ติดป้าย <span class="mono">Sample / Unverified</span> และเส้นกราฟย้อนหลังเป็นชุดข้อมูลตัวอย่างเดิม ยังไม่มีแหล่งอ้างอิงยืนยัน
+            </div>
+        </section>
+
+        <div id="tab-content-1" class="tab-panel" role="tabpanel" aria-labelledby="tab-1" tabindex="0">
+            <div class="panel-inner">
+                <h2 class="section-title">Conflict (ความขัดแย้ง)</h2>
+                <p class="section-desc">ข้อมูลรายวันเกี่ยวกับการโจมตีด้วยโดรน-ขีปนาวุธ การประท้วง และโอกาสหยุดยิง (29 มี.ค. 2569)</p>
+                <div class="grid" id="conflict-grid"></div>
+            </div>
         </div>
 
-        <!-- TAB: Conflict -->
-        <div id="tab-content-1" class="tab-panel active">
-            <h2 style="font-size: 24px; margin-bottom: 8px;">Conflict (ความขัดแย้ง)</h2>
-            <p style="color: #64748b; margin-bottom: 24px;">ข้อมูลรายวันเกี่ยวกับการโจมตีด้วยโดรน-ขีปนาวุธ การประท้วง และโอกาสหยุดยิง (29 มี.ค. 2569)</p>
-            <div class="grid" id="conflict-grid"></div>
+        <div id="tab-content-2" class="tab-panel" role="tabpanel" aria-labelledby="tab-2" hidden="until-found">
+            <div class="panel-inner">
+                <h2 class="section-title">Energy Flows (การไหลของพลังงาน)</h2>
+                <p class="section-desc">การส่งออกน้ำมัน ปริมาณการขนส่งทางช่องแคบฮอร์มุซ และอุปทานพลังงานโลก (29 มี.ค. 2569)</p>
+                <div class="grid" id="energy-grid"></div>
+            </div>
         </div>
 
-        <!-- TAB: Energy Flows -->
-        <div id="tab-content-2" class="tab-panel">
-            <h2 style="font-size: 24px; margin-bottom: 8px;">Energy Flows (การไหลของพลังงาน)</h2>
-            <p style="color: #64748b; margin-bottom: 24px;">การส่งออกน้ำมัน ปริมาณการขนส่งทางช่องแคบฮอร์มุซ และอุปทานพลังงานโลก (29 มี.ค. 2569)</p>
-            <div class="grid" id="energy-grid"></div>
+        <div id="tab-content-3" class="tab-panel" role="tabpanel" aria-labelledby="tab-3" hidden="until-found">
+            <div class="panel-inner">
+                <h2 class="section-title">Commodities (สินค้าโภคภัณฑ์)</h2>
+                <p class="section-desc">ราคาน้ำมันดิบ ทองคำ ก๊าซธรรมชาติ และโลหะอุตสาหกรรมในช่วงวิกฤต (29 มี.ค. 2569)</p>
+                <div class="grid" id="commodities-grid"></div>
+            </div>
         </div>
 
-        <!-- TAB: Commodities -->
-        <div id="tab-content-3" class="tab-panel">
-            <h2 style="font-size: 24px; margin-bottom: 8px;">Commodities (สินค้าโภคภัณฑ์)</h2>
-            <p style="color: #64748b; margin-bottom: 24px;">ราคาน้ำมันดิบ ทองคำ ก๊าซธรรมชาติ และโลหะอุตสาหกรรมในช่วงวิกฤต (29 มี.ค. 2569)</p>
-            <div class="grid" id="commodities-grid"></div>
+        <div id="tab-content-4" class="tab-panel" role="tabpanel" aria-labelledby="tab-4" hidden="until-found">
+            <div class="panel-inner">
+                <h2 class="section-title">Macro (เศรษฐกิจมหภาค)</h2>
+                <p class="section-desc">ผลกระทบจากวิกฤตอิหร่านต่อตลาดการเงินโลก • GDP • เงินเฟ้อ • ความเสี่ยง recession</p>
+                <div class="grid" id="macro-grid"></div>
+            </div>
         </div>
 
-        <!-- TAB: Macro -->
-        <div id="tab-content-4" class="tab-panel">
-            <h2 style="font-size: 24px; margin-bottom: 8px;">Macro (เศรษฐกิจมหภาค)</h2>
-            <p style="color: #64748b; margin-bottom: 24px;">ผลกระทบจากวิกฤตอิหร่านต่อตลาดการเงินโลก • GDP • เงินเฟ้อ • ความเสี่ยง recession</p>
-            <div class="grid" id="macro-grid"></div>
+        <div id="tab-content-0" class="tab-panel" role="tabpanel" aria-labelledby="tab-0" hidden="until-found">
+            <div class="panel-inner">
+                <h2 class="section-title">All (ภาพรวมทั้งหมด)</h2>
+                <p class="section-desc">ภาพรวมตัวชี้วัดหลักจากทุกหมวด (29 มี.ค. 2569)</p>
+                <div class="grid" id="all-grid"></div>
+            </div>
         </div>
-
-        <!-- TAB: All -->
-        <div id="tab-content-0" class="tab-panel">
-            <h2 style="font-size: 24px; margin-bottom: 8px;">All (ภาพรวมทั้งหมด)</h2>
-            <p style="color: #64748b; margin-bottom: 24px;">ภาพรวมตัวชี้วัดหลักจากทุกหมวด (29 มี.ค. 2569)</p>
-            <div class="grid" id="all-grid"></div>
-        </div>
-    </div>
+    </main>
 
     <script>
         const LABELS = ['28 Feb', '5 Mar', '12 Mar', '19 Mar', '26 Mar', '29 Mar'];
 
-        function createChart(canvasId, label, data, color, type = 'line') {
-            const ctx = document.getElementById(canvasId);
-            if (!ctx) return;
-            new Chart(ctx, {
-                type: type,
+        const chartDefinitions = {
+            conflict: [
+                { id: 'chart-uae',       title: 'Iran Attacks On UAE',                    subtitle: 'จำนวนโดรนและขีปนาวุธที่ยิงใส่ UAE',           label: 'Attacks on UAE',           data: [8, 14, 22, 31, 19, 28],            color: '#ef4444', latest: '28' },
+                { id: 'chart-daily',     title: 'Iran Attacks On Neighbors: Daily Change', subtitle: 'อัตราการยิง (เปลี่ยนแปลงรายวัน)',              label: 'Daily Change',             data: [45, 62, -8, 85, 33, 55],           color: '#3b82f6', latest: '+55' },
+                { id: 'chart-total',     title: 'Total Attacks On Neighbors',              subtitle: 'จำนวนเหตุการณ์โจมตีรวม',                       label: 'Total Attacks',            data: [120, 185, 210, 245, 228, 265],     color: '#8b5cf6', latest: '265' },
+                { id: 'chart-ceasefire', title: 'Odds Of US-Iran Ceasefire',               subtitle: 'โอกาสเกิดการหยุดยิง',                          label: 'Ceasefire Odds (%)',       data: [35, 42, 28, 45, 38, 52],           color: '#10b981', latest: '52%' },
+                { id: 'chart-fatal',     title: 'Confirmed Fatalities',                    subtitle: 'จำนวนผู้เสียชีวิตที่ยืนยัน',                   label: 'Fatalities',               data: [12, 18, 25, 31, 22, 35],           color: '#ec4899', latest: '35' },
+                { id: 'chart-protest',   title: 'Protest Events In Iran',                  subtitle: 'จำนวนเหตุการณ์ประท้วงในอิหร่าน',               label: 'Protests',                 data: [15, 28, 42, 19, 33, 27],           color: '#f59e0b', latest: '27' },
+                { id: 'chart-vessel',    title: 'Attacks On Vessels (Hormuz)',             subtitle: 'การโจมตีเรือในช่องแคบฮอร์มุซ',                 label: 'Vessel Attacks',           data: [3, 5, 8, 2, 4, 7],                 color: '#14b8a6', latest: '7' },
+            ],
+            energy: [
+                { id: 'chart-hormuz-transit', title: 'Hormuz Daily Transit (Tankers)',     subtitle: 'จำนวนเรือบรรทุกน้ำมันผ่านช่องแคบฮอร์มุซต่อวัน', label: 'Tankers/Day',              data: [18, 15, 11, 8, 10, 9],             color: '#3b82f6', latest: '9/day' },
+                { id: 'chart-iran-export',    title: 'Iran Crude Oil Exports (mb/d)',      subtitle: 'การส่งออกน้ำมันดิบของอิหร่าน (ล้านบาร์เรล/วัน)', label: 'Iran Exports (mb/d)',      data: [1.8, 1.5, 1.1, 0.7, 0.9, 0.6],     color: '#ef4444', latest: '0.6 mb/d' },
+                { id: 'chart-opec-spare',     title: 'OPEC+ Spare Capacity (mb/d)',        subtitle: 'กำลังการผลิตสำรองของ OPEC+',                   label: 'Spare Capacity (mb/d)',    data: [3.2, 3.1, 2.9, 2.6, 2.7, 2.5],     color: '#10b981', latest: '2.5 mb/d' },
+                { id: 'chart-lng-spot',       title: 'LNG Spot Price ($/MMBtu)',           subtitle: 'ราคา LNG ตลาดสปอต',                            label: 'LNG $/MMBtu',              data: [14, 17, 22, 31, 28, 34],           color: '#f59e0b', latest: '$34' },
+                { id: 'chart-asia-import',    title: 'Asia Oil Imports From Gulf (%)',     subtitle: 'สัดส่วนการนำเข้าน้ำมันจากอ่าวเปอร์เซียของเอเชีย', label: 'Asia Gulf Import %',       data: [62, 60, 55, 49, 52, 47],           color: '#8b5cf6', latest: '47%' },
+                { id: 'chart-spe-reserve',    title: 'US SPR Release (mb)',                subtitle: 'การปล่อยน้ำมันสำรองยุทธศาสตร์สหรัฐฯ',           label: 'SPR Release (mb)',         data: [0, 5, 12, 20, 18, 25],             color: '#14b8a6', latest: '25 mb' },
+            ],
+            commodities: [
+                { id: 'chart-brent',     title: 'Brent Crude Oil ($/bbl)',                 subtitle: 'ราคาน้ำมันดิบเบรนต์',                           label: 'Brent $/bbl',              data: [82, 89, 98, 112, 106, 118],        color: '#ef4444', latest: '$118' },
+                { id: 'chart-wti',       title: 'WTI Crude Oil ($/bbl)',                   subtitle: 'ราคาน้ำมันดิบ WTI (CL=F)',                     label: 'WTI $/bbl',                data: [79, 85, 93, 106, 101, 112],        color: '#f97316', latest: '$112', ticker: 'CRUDE', fmt: v => '$' + v.toFixed(2) },
+                { id: 'chart-gold',      title: 'Gold ($/oz)',                             subtitle: 'ราคาทองคำต่อออนซ์ (GC=F)',                     label: 'Gold $/oz',                data: [2020, 2080, 2150, 2310, 2280, 2390], color: '#f59e0b', latest: '$2,390', ticker: 'GOLD', fmt: v => '$' + Math.round(v).toLocaleString() },
+                { id: 'chart-natgas',    title: 'Natural Gas ($/MMBtu)',                   subtitle: 'ราคาก๊าซธรรมชาติ Henry Hub',                   label: 'Nat Gas $/MMBtu',          data: [2.1, 2.4, 2.9, 3.8, 3.5, 4.2],     color: '#10b981', latest: '$4.2' },
+                { id: 'chart-copper',    title: 'Copper ($/ton)',                          subtitle: 'ราคาทองแดง (LME)',                             label: 'Copper $/ton',             data: [8500, 8200, 7900, 7500, 7700, 7300], color: '#ec4899', latest: '$7,300' },
+                { id: 'chart-aluminum',  title: 'Aluminum ($/ton)',                        subtitle: 'ราคาอะลูมิเนียม (LME)',                         label: 'Aluminum $/ton',           data: [2200, 2350, 2550, 2800, 2700, 2950], color: '#8b5cf6', latest: '$2,950' },
+                { id: 'chart-brent-wti', title: 'Brent–WTI Spread ($/bbl)',                subtitle: 'ส่วนต่างราคาน้ำมันเบรนต์-WTI',                  label: 'Brent–WTI Spread $/bbl',   data: [3.2, 4.1, 5.0, 6.2, 5.8, 6.5],     color: '#14b8a6', latest: '$6.5' },
+            ],
+            macro: [
+                { id: 'chart-equity',    title: 'Global Equity Markets',                   subtitle: 'S&P 500 / MSCI World',                         label: 'MSCI World Index',         data: [2850, 2720, 2580, 2450, 2620, 2550], color: '#3b82f6', latest: '2,550' },
+                { id: 'chart-vix',       title: 'VIX Volatility Index',                    subtitle: 'ความผันผวนตลาด (^VIX)',                        label: 'VIX Level',                data: [18, 24, 31, 42, 38, 45],           color: '#ef4444', latest: '45.0', ticker: 'VIX', fmt: v => v.toFixed(2) },
+                { id: 'chart-yield',     title: '10-Year US Treasury Yield',               subtitle: 'ผลตอบแทนพันธบัตร 10 ปี (^TNX)',                label: '10Y Yield (%)',            data: [4.2, 3.9, 3.6, 3.4, 3.5, 3.3],     color: '#10b981', latest: '3.3%', ticker: 'US10Y', fmt: v => v.toFixed(2) + '%' },
+                { id: 'chart-inflation', title: 'Global Inflation Expectation',            subtitle: 'CPI โลก',                                      label: 'Breakeven Inflation (%)',  data: [2.8, 3.1, 3.6, 4.2, 4.5, 4.8],     color: '#f59e0b', latest: '4.8%' },
+                { id: 'chart-gdp',       title: 'Global GDP Growth Forecast 2026',         subtitle: 'การปรับลดคาดการณ์ GDP',                        label: 'GDP Growth (%)',           data: [3.2, 3.0, 2.8, 2.5, 2.3, 2.1],     color: '#8b5cf6', latest: '2.1%', type: 'bar' },
+                { id: 'chart-recession', title: 'Recession Probability',                   subtitle: 'โอกาสถดถอย',                                   label: 'Recession Odds (%)',       data: [25, 32, 41, 48, 55, 52],           color: '#ec4899', latest: '52%' },
+                { id: 'chart-dxy',       title: 'US Dollar Index (DXY)',                   subtitle: 'ดัชนีดอลลาร์สหรัฐ (DX-Y.NYB)',                 label: 'DXY Index',                data: [102, 104, 106, 109, 107, 110],     color: '#14b8a6', latest: '110', ticker: 'DXY', fmt: v => v.toFixed(2) },
+                { id: 'chart-thb',       title: 'THB vs USD',                              subtitle: 'เงินบาทอ่อนค่า',                               label: 'THB per USD',              data: [35.2, 36.1, 37.4, 38.8, 38.2, 39.1], color: '#f43f5e', latest: '39.1' },
+            ],
+            all: [
+                { id: 'all-ceasefire',   title: 'Odds Of US-Iran Ceasefire',               subtitle: 'โอกาสเกิดการหยุดยิง',                          label: 'Ceasefire Probability (%)', data: [35, 42, 28, 45, 38, 52],          color: '#10b981', latest: '52%' },
+                { id: 'all-brent',       title: 'Brent Crude Oil ($/bbl)',                 subtitle: 'ราคาน้ำมันดิบเบรนต์',                           label: 'Brent $/bbl',              data: [82, 89, 98, 112, 106, 118],        color: '#ef4444', latest: '$118' },
+                { id: 'all-hormuz',      title: 'Hormuz Daily Transit (Tankers)',          subtitle: 'จำนวนเรือบรรทุกน้ำมันผ่านช่องแคบต่อวัน',        label: 'Tankers/Day',              data: [18, 15, 11, 8, 10, 9],             color: '#3b82f6', latest: '9/day' },
+                { id: 'all-vix',         title: 'VIX Volatility Index',                    subtitle: 'ความผันผวนตลาด (^VIX)',                        label: 'VIX Level',                data: [18, 24, 31, 42, 38, 45],           color: '#f59e0b', latest: '45.0', ticker: 'VIX', fmt: v => v.toFixed(2) },
+                { id: 'all-gold',        title: 'Gold ($/oz)',                             subtitle: 'ราคาทองคำต่อออนซ์ (GC=F)',                     label: 'Gold $/oz',                data: [2020, 2080, 2150, 2310, 2280, 2390], color: '#f59e0b', latest: '$2,390', ticker: 'GOLD', fmt: v => '$' + Math.round(v).toLocaleString() },
+                { id: 'all-dxy',         title: 'US Dollar Index (DXY)',                   subtitle: 'ดัชนีดอลลาร์สหรัฐ (DX-Y.NYB)',                 label: 'DXY Index',                data: [102, 104, 106, 109, 107, 110],     color: '#14b8a6', latest: '110', ticker: 'DXY', fmt: v => v.toFixed(2) },
+            ],
+        };
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const chartInstances = {};
+
+        function createChart(cfg) {
+            const canvas = document.getElementById(cfg.id);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const type = cfg.type || 'line';
+
+            let bg = cfg.color + '33';
+            if (type === 'line') {
+                const gradient = ctx.createLinearGradient(0, 0, 0, 220);
+                gradient.addColorStop(0, cfg.color + '44');
+                gradient.addColorStop(1, cfg.color + '00');
+                bg = gradient;
+            }
+
+            const labels = cfg.isLive ? [...LABELS, 'Live'] : LABELS;
+
+            chartInstances[cfg.id] = new Chart(ctx, {
+                type,
                 data: {
-                    labels: LABELS,
+                    labels,
                     datasets: [{
-                        label: label,
-                        data: data,
-                        borderColor: color,
-                        backgroundColor: color + '20',
-                        tension: 0.4,
-                        borderWidth: 3,
+                        label: cfg.label,
+                        data: cfg.data,
+                        borderColor: cfg.color,
+                        backgroundColor: bg,
+                        fill: type === 'line',
+                        tension: 0.35,
+                        borderWidth: 2.5,
+                        borderRadius: type === 'bar' ? 6 : 0,
                         pointRadius: type === 'bar' ? 0 : 3,
-                        pointHoverRadius: 6
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: cfg.color,
+                        pointBorderColor: '#0b0e14',
+                        pointBorderWidth: 1.5
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    animation: reducedMotion ? false : { duration: 550 },
+                    interaction: { mode: 'index', intersect: false },
                     plugins: {
                         legend: { display: false },
-                        title: { display: true, text: label, font: { size: 14 }, padding: { bottom: 20 } }
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#cbd5e1',
+                            borderColor: 'rgba(148, 163, 184, 0.25)',
+                            borderWidth: 1,
+                            padding: 10,
+                            cornerRadius: 8
+                        }
                     },
                     scales: {
-                        y: { grid: { color: '#f1f5f9' }, ticks: { color: '#64748b' } },
-                        x: { grid: { color: '#f1f5f9' }, ticks: { color: '#64748b' } }
+                        y: {
+                            grid: { color: 'rgba(148, 163, 184, 0.08)' },
+                            ticks: { color: '#94a3b8', font: { family: "'IBM Plex Mono', monospace", size: 11 } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8', font: { family: "'IBM Plex Mono', monospace", size: 11 } }
+                        }
                     }
                 }
             });
         }
 
         function buildGrid(containerId, cards) {
-            const html = cards.map(c => `
-                <div class="card">
-                    <h3 style="font-weight:600; margin-bottom:8px;">${c.title}</h3>
-                    <p style="font-size:12px; color:#64748b; margin-bottom:16px;">${c.subtitle}</p>
-                    <div style="position:relative; height:240px;">
+            const html = cards.map((c, idx) => `
+                <article class="card" style="--i:${idx}">
+                    <div class="card-header">
+                        <div>
+                            <h3 class="card-title">${c.title}</h3>
+                            <p class="card-subtitle">${c.subtitle}</p>
+                        </div>
+                        <div class="card-meta">
+                            <span class="card-value mono" id="val-${c.id}">${c.latest}</span>
+                            <span class="source-pill sample mono" id="src-${c.id}">Sample / Unverified</span>
+                        </div>
+                    </div>
+                    <div class="chart-wrap">
                         <canvas id="${c.id}"></canvas>
                     </div>
-                </div>`).join('');
+                </article>`).join('');
             document.getElementById(containerId).innerHTML = html;
         }
 
-        /* ── CONFLICT ── */
-        const conflictCards = [
-            { id: 'chart-uae',      title: 'Iran Attacks On UAE',                    subtitle: 'จำนวนโดรนและขีปนาวุธที่ยิงใส่ UAE' },
-            { id: 'chart-daily',    title: 'Iran Attacks On Neighbors: Daily Change', subtitle: 'อัตราการยิง (เปลี่ยนแปลงรายวัน)' },
-            { id: 'chart-total',    title: 'Total Attacks On Neighbors',              subtitle: 'จำนวนเหตุการณ์โจมตีรวม' },
-            { id: 'chart-ceasefire',title: 'Odds Of US-Iran Ceasefire',              subtitle: 'โอกาสเกิดการหยุดยิง' },
-            { id: 'chart-fatal',    title: 'Confirmed Fatalities',                   subtitle: 'จำนวนผู้เสียชีวิตที่ยืนยัน' },
-            { id: 'chart-protest',  title: 'Protest Events In Iran',                 subtitle: 'จำนวนเหตุการณ์ประท้วงในอิหร่าน' },
-            { id: 'chart-vessel',   title: 'Attacks On Vessels (Hormuz)',             subtitle: 'การโจมตีเรือในช่องแคบฮอร์มุซ' },
-        ];
+        async function hydrateLiveMarketData() {
+            const provenance = document.getElementById('data-provenance');
+            try {
+                const res = await fetch('/api/market');
+                if (!res.ok) throw new Error('API error');
+                const payload = await res.json();
+                const data = payload.data || {};
+                const ts = payload.fetched_at ? new Date(payload.fetched_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
-        /* ── ENERGY FLOWS ── */
-        const energyCards = [
-            { id: 'chart-hormuz-transit', title: 'Hormuz Daily Transit (Tankers)',    subtitle: 'จำนวนเรือบรรทุกน้ำมันผ่านช่องแคบฮอร์มุซต่อวัน' },
-            { id: 'chart-iran-export',    title: 'Iran Crude Oil Exports (mb/d)',      subtitle: 'การส่งออกน้ำมันดิบของอิหร่าน (ล้านบาร์เรล/วัน)' },
-            { id: 'chart-opec-spare',     title: 'OPEC+ Spare Capacity (mb/d)',        subtitle: 'กำลังการผลิตสำรองของ OPEC+' },
-            { id: 'chart-lng-spot',       title: 'LNG Spot Price ($/MMBtu)',           subtitle: 'ราคา LNG ตลาดสปอต' },
-            { id: 'chart-asia-import',    title: 'Asia Oil Imports From Gulf (%)',     subtitle: 'สัดส่วนการนำเข้าน้ำมันจากอ่าวเปอร์เซียของเอเชีย' },
-            { id: 'chart-spe-reserve',    title: 'US SPR Release (mb)',               subtitle: 'การปล่อยน้ำมันสำรองยุทธศาสตร์สหรัฐฯ' },
-        ];
+                Object.values(chartDefinitions).flat().forEach((cfg) => {
+                    if (!cfg.ticker || !data[cfg.ticker]) return;
+                    const q = data[cfg.ticker];
+                    const formatted = cfg.fmt ? cfg.fmt(q.price) : String(q.price);
+                    const chg = q.change >= 0 ? `+${q.change.toFixed(2)}%` : `${q.change.toFixed(2)}%`;
 
-        /* ── COMMODITIES ── */
-        const commoditiesCards = [
-            { id: 'chart-brent',    title: 'Brent Crude Oil ($/bbl)',         subtitle: 'ราคาน้ำมันดิบเบรนต์' },
-            { id: 'chart-wti',      title: 'WTI Crude Oil ($/bbl)',           subtitle: 'ราคาน้ำมันดิบ WTI' },
-            { id: 'chart-gold',     title: 'Gold ($/oz)',                     subtitle: 'ราคาทองคำต่อออนซ์' },
-            { id: 'chart-natgas',   title: 'Natural Gas ($/MMBtu)',           subtitle: 'ราคาก๊าซธรรมชาติ Henry Hub' },
-            { id: 'chart-copper',   title: 'Copper ($/ton)',                  subtitle: 'ราคาทองแดง (LME)' },
-            { id: 'chart-aluminum', title: 'Aluminum ($/ton)',                subtitle: 'ราคาอะลูมิเนียม (LME)' },
-            { id: 'chart-brent-wti',title: 'Brent–WTI Spread ($/bbl)',       subtitle: 'ส่วนต่างราคาน้ำมันเบรนต์-WTI' },
-        ];
+                    cfg.latest = formatted;
+                    cfg.isLive = true;
+                    cfg.data = [...cfg.data, q.price];
 
-        /* ── MACRO ── */
-        const macroCards = [
-            { id: 'chart-equity',    title: 'Global Equity Markets',          subtitle: 'S&P 500 / MSCI World' },
-            { id: 'chart-vix',       title: 'VIX Volatility Index',           subtitle: 'ความผันผวนตลาด' },
-            { id: 'chart-yield',     title: '10-Year US Treasury Yield',      subtitle: 'ผลตอบแทนพันธบัตร' },
-            { id: 'chart-inflation', title: 'Global Inflation Expectation',   subtitle: 'CPI โลก' },
-            { id: 'chart-gdp',       title: 'Global GDP Growth Forecast 2026',subtitle: 'การปรับลดคาดการณ์ GDP' },
-            { id: 'chart-recession', title: 'Recession Probability',          subtitle: 'โอกาสถดถอย' },
-            { id: 'chart-dxy',       title: 'US Dollar Index (DXY)',          subtitle: 'ดอลลาร์แข็งค่า' },
-            { id: 'chart-thb',       title: 'THB vs USD',                     subtitle: 'เงินบาทอ่อนค่า' },
-        ];
+                    const valEl = document.getElementById('val-' + cfg.id);
+                    if (valEl) valEl.textContent = `${formatted} (${chg})`;
 
-        function renderConflictCharts() {
-            createChart('chart-uae',       'Attacks on UAE',              [8, 14, 22, 31, 19, 28],             '#ef4444');
-            createChart('chart-daily',     'Daily Change',                [45, 62, -8, 85, 33, 55],            '#3b82f6');
-            createChart('chart-total',     'Total Attacks',               [120, 185, 210, 245, 228, 265],      '#8b5cf6');
-            createChart('chart-ceasefire', 'Ceasefire Probability (%)',   [35, 42, 28, 45, 38, 52],            '#10b981');
-            createChart('chart-fatal',     'Fatalities',                  [12, 18, 25, 31, 22, 35],            '#ec4899');
-            createChart('chart-protest',   'Protests',                    [15, 28, 42, 19, 33, 27],            '#f59e0b');
-            createChart('chart-vessel',    'Vessel Attacks',              [3, 5, 8, 2, 4, 7],                  '#14b8a6');
-        }
+                    const srcEl = document.getElementById('src-' + cfg.id);
+                    if (srcEl) {
+                        srcEl.textContent = 'LIVE · Yahoo Finance';
+                        srcEl.classList.remove('sample');
+                        srcEl.classList.add('live');
+                    }
 
-        function renderEnergyCharts() {
-            createChart('chart-hormuz-transit', 'Tankers/Day',            [18, 15, 11, 8, 10, 9],              '#3b82f6');
-            createChart('chart-iran-export',    'Iran Exports (mb/d)',    [1.8, 1.5, 1.1, 0.7, 0.9, 0.6],     '#ef4444');
-            createChart('chart-opec-spare',     'Spare Capacity (mb/d)', [3.2, 3.1, 2.9, 2.6, 2.7, 2.5],     '#10b981');
-            createChart('chart-lng-spot',       'LNG $/MMBtu',           [14, 17, 22, 31, 28, 34],            '#f59e0b');
-            createChart('chart-asia-import',    'Asia Gulf Import %',    [62, 60, 55, 49, 52, 47],            '#8b5cf6');
-            createChart('chart-spe-reserve',    'SPR Release (mb)',      [0, 5, 12, 20, 18, 25],              '#14b8a6');
-        }
+                    const chart = chartInstances[cfg.id];
+                    if (chart) {
+                        chart.data.labels = [...LABELS, 'Live'];
+                        chart.data.datasets[0].data = cfg.data;
+                        chart.update();
+                    }
+                });
 
-        function renderCommoditiesCharts() {
-            createChart('chart-brent',     'Brent $/bbl',                [82, 89, 98, 112, 106, 118],         '#ef4444');
-            createChart('chart-wti',       'WTI $/bbl',                  [79, 85, 93, 106, 101, 112],         '#f97316');
-            createChart('chart-gold',      'Gold $/oz',                  [2020, 2080, 2150, 2310, 2280, 2390],'#f59e0b');
-            createChart('chart-natgas',    'Nat Gas $/MMBtu',            [2.1, 2.4, 2.9, 3.8, 3.5, 4.2],     '#10b981');
-            createChart('chart-copper',    'Copper $/ton',               [8500, 8200, 7900, 7500, 7700, 7300],'#ec4899');
-            createChart('chart-aluminum',  'Aluminum $/ton',             [2200, 2350, 2550, 2800, 2700, 2950],'#8b5cf6');
-            createChart('chart-brent-wti', 'Brent–WTI Spread $/bbl',    [3.2, 4.1, 5.0, 6.2, 5.8, 6.5],     '#14b8a6');
-        }
-
-        function renderMacroCharts() {
-            createChart('chart-equity',    'MSCI World Index',            [2850, 2720, 2580, 2450, 2620, 2550],'#3b82f6');
-            createChart('chart-vix',       'VIX Level',                  [18, 24, 31, 42, 38, 45],            '#ef4444');
-            createChart('chart-yield',     '10Y Yield (%)',               [4.2, 3.9, 3.6, 3.4, 3.5, 3.3],    '#10b981');
-            createChart('chart-inflation', 'Breakeven Inflation (%)',     [2.8, 3.1, 3.6, 4.2, 4.5, 4.8],    '#f59e0b');
-            createChart('chart-gdp',       'GDP Growth (%)',              [3.2, 3.0, 2.8, 2.5, 2.3, 2.1],    '#8b5cf6', 'bar');
-            createChart('chart-recession', 'Recession Odds (%)',          [25, 32, 41, 48, 55, 52],           '#ec4899');
-            createChart('chart-dxy',       'DXY Index',                  [102, 104, 106, 109, 107, 110],      '#14b8a6');
-            createChart('chart-thb',       'THB per USD',                 [35.2, 36.1, 37.4, 38.8, 38.2, 39.1],'#f43f5e');
-        }
-
-        /* ── ALL tab: one representative chart from each category ── */
-        const allCards = [
-            { id: 'all-ceasefire', title: 'Odds Of US-Iran Ceasefire',    subtitle: 'โอกาสเกิดการหยุดยิง' },
-            { id: 'all-brent',     title: 'Brent Crude Oil ($/bbl)',      subtitle: 'ราคาน้ำมันดิบเบรนต์' },
-            { id: 'all-hormuz',    title: 'Hormuz Daily Transit (Tankers)',subtitle: 'จำนวนเรือบรรทุกน้ำมันผ่านช่องแคบต่อวัน' },
-            { id: 'all-vix',       title: 'VIX Volatility Index',         subtitle: 'ความผันผวนตลาด' },
-            { id: 'all-gold',      title: 'Gold ($/oz)',                  subtitle: 'ราคาทองคำต่อออนซ์' },
-            { id: 'all-dxy',       title: 'US Dollar Index (DXY)',        subtitle: 'ดอลลาร์แข็งค่า' },
-        ];
-
-        function renderAllCharts() {
-            createChart('all-ceasefire', 'Ceasefire Probability (%)', [35, 42, 28, 45, 38, 52],             '#10b981');
-            createChart('all-brent',     'Brent $/bbl',               [82, 89, 98, 112, 106, 118],          '#ef4444');
-            createChart('all-hormuz',    'Tankers/Day',                [18, 15, 11, 8, 10, 9],               '#3b82f6');
-            createChart('all-vix',       'VIX Level',                  [18, 24, 31, 42, 38, 45],             '#f59e0b');
-            createChart('all-gold',      'Gold $/oz',                  [2020, 2080, 2150, 2310, 2280, 2390], '#f59e0b');
-            createChart('all-dxy',       'DXY Index',                  [102, 104, 106, 109, 107, 110],       '#14b8a6');
-        }
-
-        /* ── Tab switching ── */
-        const rendered = { 0: false, 1: false, 2: false, 3: false, 4: false };
-
-        function switchTab(n) {
-            document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
-            const target = document.getElementById('tab-content-' + n);
-            if (target) target.classList.add('active');
-            document.querySelectorAll('.tab').forEach((tab, i) => {
-                tab.classList.toggle('active', i === n);
-            });
-
-            if (!rendered[n]) {
-                rendered[n] = true;
-                setTimeout(() => {
-                    if (n === 0) renderAllCharts();
-                    if (n === 2) renderEnergyCharts();
-                    if (n === 3) renderCommoditiesCharts();
-                }, 50);
+                if (provenance) {
+                    provenance.textContent = `ข้อมูลตลาด LIVE: Yahoo Finance (${ts}) • ข้อมูลเหตุการณ์และกราฟย้อนหลัง: Sample / Unverified`;
+                }
+            } catch {
+                if (provenance) {
+                    provenance.textContent = 'ไม่สามารถเชื่อมต่อ /api/market ได้ • แสดงเฉพาะข้อมูลตัวอย่างเดิม (Sample / Unverified)';
+                }
             }
         }
 
-        window.onload = function() {
-            buildGrid('conflict-grid',    conflictCards);
-            buildGrid('energy-grid',      energyCards);
-            buildGrid('commodities-grid', commoditiesCards);
-            buildGrid('macro-grid',       macroCards);
-            buildGrid('all-grid',         allCards);
+        const tabKeyByIndex = { 0: 'all', 1: 'conflict', 2: 'energy', 3: 'commodities', 4: 'macro' };
+        const rendered = { 0: false, 1: false, 2: false, 3: false, 4: false };
 
-            rendered[1] = true;
-            rendered[4] = true;
-            setTimeout(() => {
-                renderConflictCharts();
-                renderMacroCharts();
-            }, 100);
-        };
+        function renderTabCharts(n) {
+            if (rendered[n]) return;
+            rendered[n] = true;
+            const key = tabKeyByIndex[n];
+            if (!key) return;
+            chartDefinitions[key].forEach(createChart);
+        }
+
+        function switchTab(n, moveFocus = false) {
+            const tabs = document.querySelectorAll('[role="tab"]');
+            const panels = document.querySelectorAll('[role="tabpanel"]');
+
+            tabs.forEach((tab) => {
+                const isSelected = tab.id === 'tab-' + n;
+                tab.setAttribute('aria-selected', String(isSelected));
+                tab.tabIndex = isSelected ? 0 : -1;
+                if (isSelected) {
+                    tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    if (moveFocus) tab.focus();
+                }
+            });
+
+            panels.forEach((panel) => {
+                const isTarget = panel.id === 'tab-content-' + n;
+                if (isTarget) {
+                    panel.removeAttribute('hidden');
+                    panel.tabIndex = 0;
+                } else {
+                    panel.setAttribute('hidden', 'until-found');
+                    panel.removeAttribute('tabindex');
+                }
+            });
+
+            requestAnimationFrame(() => renderTabCharts(n));
+        }
+
+        // Keyboard navigation (selection follows focus) & find-in-page sync
+        const tablist = document.querySelector('[role="tablist"]');
+        const orderedTabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+
+        tablist.addEventListener('keydown', (e) => {
+            const currentIndex = orderedTabs.indexOf(document.activeElement);
+            if (currentIndex === -1) return;
+
+            let nextIndex = null;
+            if (e.key === 'ArrowRight') nextIndex = (currentIndex + 1) % orderedTabs.length;
+            else if (e.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + orderedTabs.length) % orderedTabs.length;
+            else if (e.key === 'Home') nextIndex = 0;
+            else if (e.key === 'End') nextIndex = orderedTabs.length - 1;
+
+            if (nextIndex !== null) {
+                e.preventDefault();
+                const tabId = Number(orderedTabs[nextIndex].id.replace('tab-', ''));
+                switchTab(tabId, true);
+            }
+        });
+
+        document.querySelectorAll('[role="tabpanel"]').forEach((panel) => {
+            panel.addEventListener('beforematch', () => {
+                const tabId = Number(panel.id.replace('tab-content-', ''));
+                switchTab(tabId, false);
+            });
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            buildGrid('conflict-grid',    chartDefinitions.conflict);
+            buildGrid('energy-grid',      chartDefinitions.energy);
+            buildGrid('commodities-grid', chartDefinitions.commodities);
+            buildGrid('macro-grid',       chartDefinitions.macro);
+            buildGrid('all-grid',         chartDefinitions.all);
+            renderTabCharts(1);
+            hydrateLiveMarketData();
+        });
     </script>
 </body>
 </html>

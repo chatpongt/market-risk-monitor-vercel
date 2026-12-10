@@ -4,6 +4,7 @@ No CORS issues because it runs on Vercel's backend.
 Endpoint: /api/market
 """
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import BaseHTTPRequestHandler
 import json
 import math
@@ -47,8 +48,8 @@ def _dedupe_daily(timestamps, closes):
     return closes
 
 
-def _fetch_closes(symbol: str) -> list:
-    """Fetch deduplicated close series for a symbol (for MOVE calc)."""
+def _fetch_chart_data(symbol: str) -> tuple[list, float | None]:
+    """Fetch deduplicated close series and meta fallback price from Yahoo v8."""
     url = (
         f"https://query1.finance.yahoo.com/v8/finance/chart/"
         f"{urllib.parse.quote(symbol, safe='')}?range=5d&interval=1d"
@@ -57,20 +58,37 @@ def _fetch_closes(symbol: str) -> list:
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
     })
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode())
         result = data.get("chart", {}).get("result", [None])[0]
         if not result:
-            return []
+            return [], None
+
         raw_closes = result.get("indicators", {}).get("quote", [{}])[0].get("close", [])
         timestamps = result.get("timestamp", [])
         pairs = [(ts, c) for ts, c in zip(timestamps, raw_closes) if c is not None]
         if not pairs:
-            return []
+            meta_price = result.get("meta", {}).get("regularMarketPrice")
+            return [], meta_price
+
         ts_clean, closes = zip(*pairs)
-        return list(_dedupe_daily(list(ts_clean), list(closes)))
+        return list(_dedupe_daily(list(ts_clean), list(closes))), None
     except Exception:
-        return []
+        return [], None
+
+
+def _quote_from_closes(closes: list, fallback_price: float | None = None) -> dict | None:
+    """Build quote dict from deduplicated close series (matches yfinance % change)."""
+    if len(closes) >= 2:
+        price = closes[-1]
+        prev = closes[-2]
+        change = ((price - prev) / prev) * 100 if prev else 0.0
+        return {"price": round(price, 4), "change": round(change, 4)}
+    if closes:
+        return {"price": round(closes[0], 4), "change": 0.0}
+    if fallback_price is not None:
+        return {"price": round(fallback_price, 4), "change": 0.0}
+    return None
 
 
 def _compute_move_proxy(tlt_closes: list) -> float | None:
@@ -78,7 +96,9 @@ def _compute_move_proxy(tlt_closes: list) -> float | None:
     if len(tlt_closes) < 3:
         return None
     returns = [(tlt_closes[i] - tlt_closes[i - 1]) / tlt_closes[i - 1]
-               for i in range(1, len(tlt_closes))]
+               for i in range(1, len(tlt_closes)) if tlt_closes[i - 1]]
+    if len(returns) < 2:
+        return None
     mean_r = sum(returns) / len(returns)
     variance = sum((r - mean_r) ** 2 for r in returns) / (len(returns) - 1)
     std_r = math.sqrt(variance)
@@ -86,68 +106,39 @@ def _compute_move_proxy(tlt_closes: list) -> float | None:
 
 
 def fetch_quote(symbol: str) -> dict | None:
-    """Fetch a single quote from Yahoo Finance v8 chart API.
-    Uses OHLCV close prices (same method as Streamlit/yfinance)
-    so that % change is consistent across both platforms.
-    """
-    url = (
-        f"https://query1.finance.yahoo.com/v8/finance/chart/"
-        f"{urllib.parse.quote(symbol, safe='')}?range=5d&interval=1d"
-    )
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode())
-        result = data.get("chart", {}).get("result", [None])[0]
-        if not result:
-            return None
-
-        # --- Use OHLCV close series (matches yfinance behaviour) ---
-        raw_closes = result.get("indicators", {}).get("quote", [{}])[0].get("close", [])
-        timestamps = result.get("timestamp", [])
-
-        # Filter out None values (holidays / missing days)
-        # Keep parallel lists so timestamp index stays aligned
-        pairs = [(ts, c) for ts, c in zip(timestamps, raw_closes) if c is not None]
-        if not pairs:
-            # No OHLCV data — fall back to meta
-            meta = result.get("meta", {})
-            price = meta.get("regularMarketPrice")
-            return {"price": round(price, 4), "change": 0.0} if price else None
-
-        ts_clean, closes = zip(*pairs)
-
-        # Drop intraday duplicate (same-date extra bar)
-        closes = list(_dedupe_daily(list(ts_clean), list(closes)))
-
-        if len(closes) >= 2:
-            price = closes[-1]
-            prev = closes[-2]
-            change = ((price - prev) / prev) * 100
-            return {"price": round(price, 4), "change": round(change, 4)}
-
-        return {"price": round(closes[0], 4), "change": 0.0}
-
-    except Exception:
-        return None
+    """Fetch a single quote from Yahoo Finance v8 chart API."""
+    closes, fallback_price = _fetch_chart_data(symbol)
+    return _quote_from_closes(closes, fallback_price)
 
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         results = {}
         errors = []
-        for display, yahoo in TICKERS.items():
-            quote = fetch_quote(yahoo)
-            if quote:
-                results[display] = quote
-            else:
-                errors.append(display)
+        tlt_closes = []
 
-        # Derive MOVE proxy from TLT vol (same method as Streamlit)
-        if "TLT" in results:
-            tlt_closes = _fetch_closes("TLT")
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            future_map = {
+                executor.submit(_fetch_chart_data, yahoo): display
+                for display, yahoo in TICKERS.items()
+            }
+            for future in as_completed(future_map):
+                display = future_map[future]
+                try:
+                    closes, fallback_price = future.result()
+                except Exception:
+                    closes, fallback_price = [], None
+
+                quote = _quote_from_closes(closes, fallback_price)
+                if quote:
+                    results[display] = quote
+                    if display == "TLT":
+                        tlt_closes = closes
+                else:
+                    errors.append(display)
+
+        # Derive MOVE proxy from TLT vol without a duplicate network request
+        if tlt_closes:
             move = _compute_move_proxy(tlt_closes)
             if move is not None:
                 results["MOVE"] = {"price": move, "change": 0.0}
@@ -162,6 +153,8 @@ class handler(BaseHTTPRequestHandler):
             "live": len(results) > 0,
             "fetched": len(results),
             "failed": errors,
+            "source": "Yahoo Finance v8",
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
         }
         self.wfile.write(json.dumps(payload).encode())
 
