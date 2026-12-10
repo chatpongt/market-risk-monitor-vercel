@@ -1,0 +1,26 @@
+name: Daily Market Risk Report
+
+on:
+  schedule:
+    # 23:00 UTC = 06:00 Asia/Bangkok (UTC+7) every morning
+    - cron: "0 23 * * *"
+  workflow_dispatch:
+
+jobs:
+  send-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch market data and send morning email
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          REPORT_TO: ${{ secrets.REPORT_TO }}
+        run: python3 scripts/send_daily_report.py
