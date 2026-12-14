@@ -1,0 +1,26 @@
+name: Daily PowerTrend Alert
+
+on:
+  schedule:
+    # 10:15 UTC = 17:15 Asia/Bangkok (UTC+7), Monday–Friday (after SET close)
+    - cron: "15 10 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  send-powertrend-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Scan SET watchlist for PowerTrend and send email
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          REPORT_TO: ${{ secrets.REPORT_TO }}
+        run: python3 scripts/send_powertrend_report.py

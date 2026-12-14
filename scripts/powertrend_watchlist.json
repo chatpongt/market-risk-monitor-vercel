@@ -1,0 +1,17 @@
+{
+  "watchlist_name": "1.SET-TH Core",
+  "index_symbol": {
+    "ticker": "SET",
+    "yahoo": "^SET.BK",
+    "name": "SET Index"
+  },
+  "symbols": [
+    "ADVANC", "AOT", "BBL", "BCH", "BDMS", "BEM", "BH", "CENTEL", "CHG",
+    "CPALL", "CPAXT", "CPN", "CRC", "DELTA", "EGCO", "EPG", "ERW", "GLOBAL",
+    "GULF", "HANA", "HL", "HMPRO", "HUMAN", "ITC", "KBANK", "KCE", "KCG",
+    "KKP", "KTB", "KTC", "MEGA", "MINT", "MOSHI", "NEO", "NKT", "OR", "OSP",
+    "PR9", "PRM", "PTT", "PTTEP", "RATCH", "RBF", "ROJNA", "SABINA", "SCB",
+    "SCC", "SFLEX", "SIS", "SISB", "SPALI", "TIDLOR", "TQM", "TRUE", "TTB",
+    "WHA"
+  ]
+}
