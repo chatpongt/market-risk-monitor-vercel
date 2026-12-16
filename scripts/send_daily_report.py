@@ -28,13 +28,13 @@ BKK_TZ = timezone(timedelta(hours=7))
 
 TICKER_ORDER = [
     ("SPX",    "^GSPC",     "S&P 500 Index"),
-    ("NDX",    "^IXIC",     "Nasdaq Composite"),
+    ("NDX",    "^NDX",      "Nasdaq-100 Index"),
     ("DJI",    "^DJI",      "Dow Jones Industrial"),
     ("VIX",    "^VIX",      "CBOE Volatility Index"),
     ("VVIX",   "^VVIX",     "Volatility of VIX"),
-    ("MOVE",   "TLT proxy", "Bond Volatility Proxy (TLT)"),
+    ("MOVE",   "^MOVE",     "ICE BofA MOVE Index"),
     ("US10Y",  "^TNX",      "US 10Y Treasury Yield"),
-    ("US02Y",  "^IRX",      "US 13-Week T-Bill Yield"),
+    ("US02Y",  "2YY=F",     "US 2Y Treasury Yield (Futures)"),
     ("TLT",    "TLT",       "20+ Yr Treasury ETF"),
     ("HYG",    "HYG",       "High Yield Corporate ETF"),
     ("LQD",    "LQD",       "Investment Grade Corp ETF"),
@@ -71,10 +71,12 @@ def fetch_all_quotes() -> tuple[dict, list[str]]:
             else:
                 errors.append(display)
 
-    if tlt_closes:
+    if "MOVE" not in results and tlt_closes:
         move = market._compute_move_proxy(tlt_closes)
         if move is not None:
-            results["MOVE"] = {"price": move, "change": 0.0}
+            results["MOVE"] = {"price": move, "change": 0.0, "proxy": True}
+            if "MOVE" in errors:
+                errors.remove("MOVE")
 
     return results, errors
 
@@ -134,7 +136,7 @@ def compute_report(data: dict) -> dict:
     def c(sym: str) -> float | None:
         return data[sym]["change"] if sym in data else None
 
-    spread_10_3m = (p("US10Y") - p("US02Y")) if (p("US10Y") is not None and p("US02Y") is not None) else None
+    spread_10_2y = (p("US10Y") - p("US02Y")) if (p("US10Y") is not None and p("US02Y") is not None) else None
     hyg_vs_lqd = (c("HYG") - c("LQD")) if (c("HYG") is not None and c("LQD") is not None) else None
     copper_vs_gold = (c("COPPER") - c("GOLD")) if (c("COPPER") is not None and c("GOLD") is not None) else None
 
@@ -145,7 +147,7 @@ def compute_report(data: dict) -> dict:
             score_range(p("MOVE"), 70, 160),
         ])),
         ("Credit & Rates", avg_scores([
-            score_range(spread_10_3m, 1.0, -1.0),
+            score_range(spread_10_2y, 1.0, -1.0),
             score_range(hyg_vs_lqd, 0.5, -0.8),
             score_range(p("US10Y"), 3.5, 5.2),
         ])),
@@ -168,7 +170,7 @@ def compute_report(data: dict) -> dict:
         "color": color,
         "desc": desc,
         "pillars": pillars,
-        "spread_10_3m": spread_10_3m,
+        "spread_10_2y": spread_10_2y,
         "hyg_vs_lqd": hyg_vs_lqd,
         "copper_vs_gold": copper_vs_gold,
     }
@@ -195,7 +197,8 @@ def render_email(data: dict, errors: list[str], report: dict, now_bkk: datetime)
     for sym, yahoo, label in TICKER_ORDER:
         if sym in data:
             q = data[sym]
-            text_lines.append(f"  - {sym:6s} ({label}): {fmt_price(sym, q['price'])} ({fmt_chg(q['change'])})")
+            disp_label = f"{label} [TLT Proxy]" if q.get("proxy") else label
+            text_lines.append(f"  - {sym:6s} ({disp_label}): {fmt_price(sym, q['price'])} ({fmt_chg(q['change'])})")
         else:
             text_lines.append(f"  - {sym:6s} ({label}): N/A")
     if errors:
@@ -217,8 +220,11 @@ def render_email(data: dict, errors: list[str], report: dict, now_bkk: datetime)
 
     quote_rows = []
     for sym, yahoo, label in TICKER_ORDER:
+        disp_label = label
         if sym in data:
             q = data[sym]
+            if q.get("proxy"):
+                disp_label = f"{label} [TLT Proxy]"
             price_s = fmt_price(sym, q["price"])
             chg_s = fmt_chg(q["change"])
             chg_color = "#34d399" if q["change"] > 0 else "#f87171" if q["change"] < 0 else "#94a3b8"
@@ -227,7 +233,7 @@ def render_email(data: dict, errors: list[str], report: dict, now_bkk: datetime)
         quote_rows.append(
             f'<tr>'
             f'<td style="padding:8px 12px;border-bottom:1px solid #1e293b;font-family:monospace;font-weight:700;color:#f8fafc;">{sym}</td>'
-            f'<td style="padding:8px 12px;border-bottom:1px solid #1e293b;color:#cbd5e1;">{label}</td>'
+            f'<td style="padding:8px 12px;border-bottom:1px solid #1e293b;color:#cbd5e1;">{disp_label}</td>'
             f'<td style="padding:8px 12px;border-bottom:1px solid #1e293b;text-align:right;font-family:monospace;color:#f8fafc;">{price_s}</td>'
             f'<td style="padding:8px 12px;border-bottom:1px solid #1e293b;text-align:right;font-family:monospace;color:{chg_color};">{chg_s}</td>'
             f'</tr>'
@@ -288,15 +294,69 @@ def send_gmail_smtp(subject: str, plain_body: str, html_body: str) -> None:
         smtp.send_message(msg)
 
 
+def render_markdown(data: dict, errors: list[str], report: dict, now_bkk: datetime) -> str:
+    date_str = now_bkk.strftime("%Y-%m-%d")
+    ts_str = now_bkk.strftime("%Y-%m-%d %H:%M ICT")
+    score_txt = f"{report['composite']}/100" if report["composite"] is not None else "N/A"
+    priority = "P0-DECIDE" if (report["composite"] is not None and report["composite"] < 30) else "P1-READ-FIRST"
+    decision = (
+        f"Composite Regime อยู่ที่ {report['regime']} ({score_txt}) — ทบทวนความเสี่ยงพอร์ต"
+        if priority == "P0-DECIDE"
+        else "None"
+    )
+    needs_update = f"Missing tickers: {', '.join(errors)}" if errors else "None"
+    lines = [
+        f"DATE: {date_str}",
+        "SOURCE_AI: GitHubActions",
+        f"PRIORITY: {priority}",
+        f"DECISION_REQUIRED: {decision}",
+        f"KEY_DELTA: Regime {report['regime']} ({score_txt}) | SPX {fmt_chg(data['SPX']['change']) if 'SPX' in data else 'N/A'} | VIX {fmt_price('VIX', data['VIX']['price']) if 'VIX' in data else 'N/A'} | MOVE {fmt_price('MOVE', data['MOVE']['price']) if 'MOVE' in data else 'N/A'}",
+        f"NEEDS_UPDATE: {needs_update}",
+        "",
+        f"# Market Regime & Fragility Monitor — {ts_str}",
+        "",
+        f"**Composite Regime:** `{report['regime']} ({score_txt})` — {report['desc']}",
+        "",
+        "## 4 Pillars",
+        "",
+        "| เสาหลัก | คะแนน (0-100) |",
+        "|---|---:|",
+    ]
+    for name, sc in report["pillars"]:
+        lines.append(f"| {name} | {sc if sc is not None else 'N/A'} |")
+    lines.extend([
+        "",
+        f"## Market Quotes ({len(data)}/{len(TICKER_ORDER)} จาก Yahoo Finance v8 ณ {ts_str})",
+        "",
+        "| Ticker | Asset | Price | 1D Change |",
+        "|---|---|---:|---:|",
+    ])
+    for sym, _, label in TICKER_ORDER:
+        if sym in data:
+            q = data[sym]
+            disp = f"{label} [TLT Proxy]" if q.get("proxy") else label
+            lines.append(f"| {sym} | {disp} | {fmt_price(sym, q['price'])} | {fmt_chg(q['change'])} |")
+        else:
+            lines.append(f"| {sym} | {label} | N/A | — |")
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Send daily Market Risk Monitor email report.")
     parser.add_argument("--dry-run", action="store_true", help="Fetch and render report without sending email.")
+    parser.add_argument("--save-md", type=str, default="", help="Optional path to save Protocol v1.2 Markdown summary.")
     args = parser.parse_args()
 
     now_bkk = datetime.now(BKK_TZ)
     data, errors = fetch_all_quotes()
     report = compute_report(data)
     subject, plain_body, html_body = render_email(data, errors, report, now_bkk)
+
+    if args.save_md:
+        out_path = Path(args.save_md)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(render_markdown(data, errors, report, now_bkk), encoding="utf-8")
+        print(f"Saved Markdown to {out_path}")
 
     if args.dry_run:
         print(f"SUBJECT: {subject}\n")

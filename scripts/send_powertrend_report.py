@@ -25,12 +25,15 @@ import json
 import os
 from pathlib import Path
 import smtplib
+import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from set_holidays import get_set_market_status  # noqa: E402
 WATCHLIST_PATH = Path(__file__).resolve().parent / "powertrend_watchlist.json"
 BKK_TZ = timezone(timedelta(hours=7))
 
@@ -370,7 +373,8 @@ def render_report(
     now_bkk: datetime,
 ) -> tuple[str, str, str]:
     data_date = max((r.last_date for r in stocks), default=(set_idx.last_date if set_idx else now_bkk.date()))
-    is_holiday_or_lag = data_date < now_bkk.date()
+    mkt_status = get_set_market_status(now_bkk.date(), set_last_bar_date=data_date, now_bkk=now_bkk)
+    is_holiday_or_lag = (not mkt_status["is_open"]) or (data_date < now_bkk.date())
 
     active = [r for r in stocks if r.in_powertrend]
     # Sort: fresh Start first, then warning, then longest Low > EMA streak
@@ -420,7 +424,10 @@ def render_report(
     if set_idx:
         lines.append(f"SET Index: {fmt_price(set_idx.close)} ({fmt_pct(set_idx.change_pct)})")
     if is_holiday_or_lag:
-        lines.append(f"หมายเหตุ: ข้อมูลแท่งล่าสุดคือ {date_str} (วันนี้ตลาด SET อาจปิดวันหยุดหรือข้อมูลยังไม่ปิดแท่ง)")
+        if not mkt_status["is_open"]:
+            lines.append(f"หมายเหตุ: ตลาดหลักทรัพย์ปิดทำการ ({mkt_status['reason']}) — ใช้ข้อมูลแท่งล่าสุด {date_str}")
+        else:
+            lines.append(f"หมายเหตุ: ข้อมูลแท่งล่าสุดคือ {date_str} (วันนี้ตลาด SET อาจปิดวันหยุดหรือข้อมูลยังไม่ปิดแท่ง)")
     lines.append(
         f"สรุป: Active {len(active)} ตัว (เพิ่งเข้า {len(new_starts)}, เฝ้าระวัง {len(warnings)}) | "
         f"หลุดวันนี้ {len(ended_today)} ตัว | กำลังก่อตัว {len(building)} ตัว | อื่นๆ {len(ema_ok_only) + len(recovering) + len(off_rest)} ตัว"
@@ -551,10 +558,15 @@ def render_report(
 
     holiday_banner = ""
     if is_holiday_or_lag:
+        reason_txt = (
+            f"ตลาดหลักทรัพย์ปิดทำการ (<strong>{html.escape(mkt_status['reason'])}</strong>) — ข้อมูลแท่งล่าสุดคือวันที่ <strong>{date_str}</strong>"
+            if not mkt_status["is_open"]
+            else f"ข้อมูลแท่งล่าสุดคือวันที่ <strong>{date_str}</strong> (วันนี้ตลาด SET อาจปิดวันหยุดหรือข้อมูลยังไม่ปิดแท่ง)"
+        )
         holiday_banner = (
             f'<div style="background-color:#fffbeb;border:1px solid #f59e0b;border-radius:6px;'
             f'padding:8px 12px;margin:0 0 14px 0;font-size:13px;color:#92400e;">'
-            f'ℹ️ ข้อมูลแท่งล่าสุดคือวันที่ <strong>{date_str}</strong> (วันนี้ตลาด SET อาจปิดวันหยุดหรือข้อมูลยังไม่ปิดแท่ง)'
+            f"ℹ️ {reason_txt}"
             f"</div>"
         )
 
@@ -662,6 +674,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Send daily PowerTrend Alert email report.")
     parser.add_argument("--dry-run", action="store_true", help="Fetch and print report without sending email.")
     parser.add_argument("--save-html", type=str, default="", help="Optional path to save rendered HTML.")
+    parser.add_argument("--save-md", type=str, default="", help="Optional path to save plain-text/Markdown summary.")
     args = parser.parse_args()
 
     now_bkk = datetime.now(BKK_TZ)
@@ -675,6 +688,25 @@ def main() -> None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(html_body, encoding="utf-8")
         print(f"Saved HTML to {out_path}")
+
+    if args.save_md:
+        data_date = max((r.last_date for r in stocks), default=now_bkk.date())
+        active_cnt = sum(1 for r in stocks if r.in_powertrend)
+        ended_cnt = sum(1 for r in stocks if r.pt_end)
+        err_txt = ", ".join(t for t, _ in errors) if errors else "None"
+        md_header = "\n".join([
+            f"DATE: {now_bkk.strftime('%Y-%m-%d')}",
+            "SOURCE_AI: GitHubActions",
+            "PRIORITY: P2-MONITOR",
+            "DECISION_REQUIRED: None",
+            f"KEY_DELTA: PowerTrend {data_date.isoformat()} — Active {active_cnt} ตัว | หลุด {ended_cnt} ตัว",
+            f"NEEDS_UPDATE: {err_txt}",
+            "",
+        ])
+        out_md = Path(args.save_md)
+        out_md.parent.mkdir(parents=True, exist_ok=True)
+        out_md.write_text(md_header + plain_body + "\n", encoding="utf-8")
+        print(f"Saved Markdown to {out_md}")
 
     if args.dry_run:
         print(f"SUBJECT: {subject}\n")

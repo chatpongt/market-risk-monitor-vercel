@@ -618,8 +618,8 @@
         <section class="method-note" aria-label="วิธีคำนวณคะแนน">
             <strong>วิธีคำนวณ (Deterministic — ไม่มีค่าสุ่ม):</strong>
             คะแนนรวม (0–100) เป็นค่าเฉลี่ยของ 4 เสาหลัก ได้แก่
-            <strong>Volatility</strong> (VIX, VVIX, MOVE proxy จากความผันผวนของ TLT),
-            <strong>Credit &amp; Rates</strong> (ส่วนต่างผลตอบแทน 10Y–3M จาก ^TNX − ^IRX, ความต่าง 1D ของ HYG เทียบ LQD, ระดับ US10Y),
+            <strong>Volatility</strong> (VIX, VVIX, MOVE Index จาก ^MOVE มี TLT proxy สำรอง),
+            <strong>Credit &amp; Rates</strong> (ส่วนต่างผลตอบแทน 10Y–2Y จาก ^TNX − 2YY=F, ความต่าง 1D ของ HYG เทียบ LQD, ระดับ US10Y),
             <strong>Equities &amp; Risk</strong> (1D change ของ SPX, NDX, DJI, BTC) และ
             <strong>Macro &amp; Commodities</strong> (ระดับ DXY, สัญญาณ Copper เทียบ Gold 1D, ราคาน้ำมัน WTI)
             หากตัวใดดึงไม่สำเร็จจะแสดง <code>N/A</code> และไม่แทนที่ด้วยค่าสุ่ม
@@ -629,13 +629,13 @@
     <script>
         const TICKER_META = [
             { sym: 'SPX',    yahoo: '^GSPC',    name: 'S&P 500 Index',               fmt: v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
-            { sym: 'NDX',    yahoo: '^IXIC',    name: 'Nasdaq Composite',            fmt: v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+            { sym: 'NDX',    yahoo: '^NDX',     name: 'Nasdaq-100 Index',            fmt: v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
             { sym: 'DJI',    yahoo: '^DJI',     name: 'Dow Jones Industrial',        fmt: v => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
             { sym: 'VIX',    yahoo: '^VIX',     name: 'CBOE Volatility Index',       fmt: v => v.toFixed(2) },
             { sym: 'VVIX',   yahoo: '^VVIX',    name: 'Volatility of VIX',           fmt: v => v.toFixed(2) },
-            { sym: 'MOVE',   yahoo: 'TLT proxy',name: 'Bond Volatility Proxy (TLT)', fmt: v => v.toFixed(1) },
+            { sym: 'MOVE',   yahoo: '^MOVE',    name: 'ICE BofA MOVE Index',         fmt: v => v.toFixed(1) },
             { sym: 'US10Y',  yahoo: '^TNX',     name: 'US 10Y Treasury Yield',       fmt: v => v.toFixed(2) + '%' },
-            { sym: 'US02Y',  yahoo: '^IRX',     name: 'US 13-Week T-Bill Yield',     fmt: v => v.toFixed(2) + '%' },
+            { sym: 'US02Y',  yahoo: '2YY=F',    name: 'US 2Y Treasury Yield (Futures)', fmt: v => v.toFixed(2) + '%' },
             { sym: 'TLT',    yahoo: 'TLT',      name: '20+ Yr Treasury ETF',         fmt: v => '$' + v.toFixed(2) },
             { sym: 'HYG',    yahoo: 'HYG',      name: 'High Yield Corporate ETF',    fmt: v => '$' + v.toFixed(2) },
             { sym: 'LQD',    yahoo: 'LQD',      name: 'Investment Grade Corp ETF',   fmt: v => '$' + v.toFixed(2) },
@@ -693,9 +693,10 @@
 
         function buildPillars(data) {
             const get = sym => data[sym] || null;
-            const spread10_3m = (get('US10Y') && get('US02Y')) ? get('US10Y').price - get('US02Y').price : null;
+            const spread10_2y = (get('US10Y') && get('US02Y')) ? get('US10Y').price - get('US02Y').price : null;
             const hygVsLqd = (get('HYG') && get('LQD')) ? get('HYG').change - get('LQD').change : null;
             const copperVsGold = (get('COPPER') && get('GOLD')) ? get('COPPER').change - get('GOLD').change : null;
+            const moveNote = get('MOVE')?.proxy ? 'คำนวณจาก TLT 5D realized vol (fallback)' : 'ICE BofA MOVE Index (^MOVE)';
 
             const pillars = [
                 {
@@ -703,13 +704,13 @@
                     signals: [
                         { name: 'VIX (^VIX)', note: 'ความผันผวนตลาดหุ้นสหรัฐฯ', val: get('VIX') ? get('VIX').price.toFixed(2) : 'N/A', score: scoreRange(get('VIX')?.price, 13, 35) },
                         { name: 'VVIX (^VVIX)', note: 'ความผันผวนของ VIX', val: get('VVIX') ? get('VVIX').price.toFixed(2) : 'N/A', score: scoreRange(get('VVIX')?.price, 80, 130) },
-                        { name: 'MOVE Proxy', note: 'คำนวณจาก TLT 5D realized vol', val: get('MOVE') ? get('MOVE').price.toFixed(1) : 'N/A', score: scoreRange(get('MOVE')?.price, 70, 160) },
+                        { name: 'MOVE Index', note: moveNote, val: get('MOVE') ? get('MOVE').price.toFixed(1) : 'N/A', score: scoreRange(get('MOVE')?.price, 70, 160) },
                     ]
                 },
                 {
                     name: 'Credit & Rates',
                     signals: [
-                        { name: '10Y − 3M Spread', note: '^TNX ลบ ^IRX (บวก = ไม่ inverted)', val: spread10_3m != null ? `${spread10_3m >= 0 ? '+' : ''}${spread10_3m.toFixed(2)}%` : 'N/A', score: scoreRange(spread10_3m, 1.0, -1.0) },
+                        { name: '10Y − 2Y Spread', note: '^TNX ลบ 2YY=F (บวก = ไม่ inverted)', val: spread10_2y != null ? `${spread10_2y >= 0 ? '+' : ''}${spread10_2y.toFixed(2)}%` : 'N/A', score: scoreRange(spread10_2y, 1.0, -1.0) },
                         { name: 'HYG vs LQD (1D)', note: 'ความต่างผลตอบแทน High Yield เทียบ IG', val: hygVsLqd != null ? fmtChg(hygVsLqd) : 'N/A', score: scoreRange(hygVsLqd, 0.5, -0.8) },
                         { name: 'US 10Y Yield', note: 'ต้นทุนดอกเบี้ยระยะยาว (^TNX)', val: get('US10Y') ? get('US10Y').price.toFixed(2) + '%' : 'N/A', score: scoreRange(get('US10Y')?.price, 3.5, 5.2) },
                     ]
@@ -718,7 +719,7 @@
                     name: 'Equities & Risk',
                     signals: [
                         { name: 'S&P 500 (1D)', note: get('SPX') ? get('SPX').price.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '^GSPC', val: get('SPX') ? fmtChg(get('SPX').change) : 'N/A', score: scoreRange(get('SPX')?.change, 1.2, -2.0) },
-                        { name: 'Nasdaq (1D)', note: get('NDX') ? get('NDX').price.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '^IXIC', val: get('NDX') ? fmtChg(get('NDX').change) : 'N/A', score: scoreRange(get('NDX')?.change, 1.5, -2.5) },
+                        { name: 'Nasdaq-100 (1D)', note: get('NDX') ? get('NDX').price.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '^NDX', val: get('NDX') ? fmtChg(get('NDX').change) : 'N/A', score: scoreRange(get('NDX')?.change, 1.5, -2.5) },
                         { name: 'Bitcoin (1D)', note: get('BTC') ? '$' + Math.round(get('BTC').price).toLocaleString() : 'BTC-USD', val: get('BTC') ? fmtChg(get('BTC').change) : 'N/A', score: scoreRange(get('BTC')?.change, 3.0, -5.0) },
                     ]
                 },
